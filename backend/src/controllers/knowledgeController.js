@@ -15,7 +15,8 @@ async function getSettings(req, res) {
   try {
     let setting = await KnowledgeSetting.findOne().lean();
     if (!setting) {
-      setting = await KnowledgeSetting.create({});
+      const created = await KnowledgeSetting.create({});
+      setting = created.toObject ? created.toObject() : JSON.parse(JSON.stringify(created));
     }
 
     const totalDocs = await KnowledgeDocument.countDocuments({ status: 'indexed' });
