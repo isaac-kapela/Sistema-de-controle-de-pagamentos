@@ -979,6 +979,32 @@ export default function SchedulesPage() {
                   </>
                 )}
               </div>
+
+              <div style={{ marginTop: '16px', textAlign: 'center' }}>
+                <span style={{ color: '#888', fontSize: '12px', marginRight: '8px' }}>ou se preferir:</span>
+                <button
+                  type="button"
+                  style={{
+                    background: 'transparent',
+                    border: '1px solid #333',
+                    color: '#e5e5e5',
+                    padding: '8px 16px',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    fontWeight: 500,
+                  }}
+                  onClick={() => {
+                    setParsed({ nome: '', semestre: '2026.1', slots: [] });
+                    setEditNome('');
+                    setEditSemestre('2026.1');
+                    setEditSlots([]);
+                  }}
+                >
+                  + Preencher Grade Manualmente
+                </button>
+              </div>
+
               <input
                 ref={fileRef}
                 type="file"
