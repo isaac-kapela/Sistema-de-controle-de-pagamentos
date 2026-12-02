@@ -348,7 +348,9 @@ function CatManagerModal({ categories, onClose, onChanged }) {
   }, [categories, catSearch]);
 
   const handleCreate = async () => {
-    if (!nova.trim()) return;
+    if (!nova.trim()) {
+      return toast.error('Digite o nome da categoria antes de adicionar.');
+    }
     setSaving(true);
     try {
       await createStockCategory(nova.trim());
@@ -415,10 +417,10 @@ function CatManagerModal({ categories, onClose, onChanged }) {
                 alignItems: 'center',
                 gap: 6,
                 padding: '9px 18px',
-                opacity: saving || !nova.trim() ? 0.6 : 1,
+                opacity: saving ? 0.6 : 1,
               }}
               onClick={handleCreate}
-              disabled={saving || !nova.trim()}
+              disabled={saving}
             >
               <Icons.Plus size={14} />
               {saving ? 'Criando...' : 'Adicionar'}
