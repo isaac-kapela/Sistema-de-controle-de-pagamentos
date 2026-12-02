@@ -130,8 +130,13 @@ function MiniCalendar({ currentYear, currentMonth, selectedDate, onSelectDate })
               key={day}
               style={{
                 ...s.miniCalCell,
-                ...(isToday ? s.miniCalCellToday : {}),
-                ...(isSelected ? s.miniCalCellSelected : {}),
+                ...(isToday && isSelected
+                  ? s.miniCalCellTodaySelected
+                  : isToday
+                  ? s.miniCalCellToday
+                  : isSelected
+                  ? s.miniCalCellSelected
+                  : {}),
               }}
               onClick={() => onSelectDate(cellDate)}
             >
@@ -675,29 +680,27 @@ export default function ActivitiesPage() {
   // Navegação de Datas
   function handlePrev() {
     setViewDate((prev) => {
-      const next = new Date(prev);
-      if (viewMode === 'mes') {
-        next.setMonth(next.getMonth() - 1);
+      if (viewMode === 'mes' || viewMode === 'agenda') {
+        return new Date(prev.getFullYear(), prev.getMonth() - 1, 1);
       } else if (viewMode === 'semana') {
+        const next = new Date(prev);
         next.setDate(next.getDate() - 7);
-      } else {
-        next.setMonth(next.getMonth() - 1);
+        return next;
       }
-      return next;
+      return new Date(prev.getFullYear(), prev.getMonth() - 1, 1);
     });
   }
 
   function handleNext() {
     setViewDate((prev) => {
-      const next = new Date(prev);
-      if (viewMode === 'mes') {
-        next.setMonth(next.getMonth() + 1);
+      if (viewMode === 'mes' || viewMode === 'agenda') {
+        return new Date(prev.getFullYear(), prev.getMonth() + 1, 1);
       } else if (viewMode === 'semana') {
+        const next = new Date(prev);
         next.setDate(next.getDate() + 7);
-      } else {
-        next.setMonth(next.getMonth() + 1);
+        return next;
       }
-      return next;
+      return new Date(prev.getFullYear(), prev.getMonth() + 1, 1);
     });
   }
 
@@ -1645,13 +1648,19 @@ const s = {
     justifyContent: 'center',
   },
   miniCalCellToday: {
-    border: '1px solid #0284c7',
+    background: '#0284c7',
+    color: '#ffffff',
+    fontWeight: 700,
+  },
+  miniCalCellSelected: {
+    border: '2px solid #0284c7',
     fontWeight: 700,
     color: '#0284c7',
   },
-  miniCalCellSelected: {
+  miniCalCellTodaySelected: {
     background: '#0284c7',
     color: '#ffffff',
+    border: '2px solid #38bdf8',
     fontWeight: 700,
   },
 
