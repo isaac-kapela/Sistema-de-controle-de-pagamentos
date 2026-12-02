@@ -1,77 +1,90 @@
 import React from 'react';
 
-const DAYS  = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-const HOURS = [7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23];
+const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
 
-// ── Cores da visão agregada ──────────────────────────────────
-// Célula mostra quantos membros estão OCUPADOS naquele slot.
-// 0 = verde (todos livres), cresce até vermelho.
 function aggColor(count, total) {
-  if (count === 0)                          return { bg: '#166534', fg: '#bbf7d0' }; // verde escuro
+  if (count === 0) return { bg: '#14532d', fg: '#86efac', border: '#166534' }; // Todos livres (Verde)
   const ratio = count / Math.max(total, 1);
-  if (ratio < 0.25)                         return { bg: '#14532d', fg: '#86efac' }; // verde
-  if (ratio < 0.5)                          return { bg: '#713f12', fg: '#fde68a' }; // amarelo
-  if (ratio < 0.75)                         return { bg: '#7c2d12', fg: '#fdba74' }; // laranja
-  return                                           { bg: '#450a0a', fg: '#fca5a5' }; // vermelho
+  if (ratio <= 0.25) return { bg: '#166534', fg: '#bbf7d0', border: '#22c55e33' }; // Poucos ocupados
+  if (ratio <= 0.5) return { bg: '#854d0e', fg: '#fef08a', border: '#eab30833' }; // Metade ocupada
+  if (ratio <= 0.75) return { bg: '#9a3412', fg: '#fed7aa', border: '#f9731633' }; // Maioria ocupada
+  return { bg: '#7f1d1d', fg: '#fecaca', border: '#ef444433' }; // Todos ocupados (Vermelho)
 }
 
-/**
- * Props:
- *  mode        : 'individual' | 'aggregate'
- *  slots       : [{day,hour}]         — modo individual
- *  aggregate   : { 'day-hour': count } — modo aggregate
- *  total       : número total de membros no aggregate
- *  editable    : bool (individual, permite clicar para toggle)
- *  onToggle    : (day, hour) => void
- */
-export default function ScheduleGrid({ mode = 'individual', slots = [], aggregate = {}, total = 0, editable = false, onToggle }) {
-
-  const slotSet = new Set(slots.map(s => `${s.day}-${s.hour}`));
+export default function ScheduleGrid({
+  mode = 'individual',
+  slots = [],
+  aggregate = {},
+  total = 0,
+  editable = false,
+  onToggle,
+}) {
+  const slotSet = new Set(slots.map((s) => `${s.day}-${s.hour}`));
 
   return (
-    <div style={s.wrap}>
-      <div style={s.tableWrap}>
-        <table style={s.table}>
+    <div style={styles.container}>
+      <div style={styles.tableWrapper}>
+        <table style={styles.table}>
           <thead>
             <tr>
-              <th style={s.thHour}></th>
+              <th style={styles.thHour}>Horário</th>
               {DAYS.map((d, i) => (
-                <th key={i} style={s.th}>{d}</th>
+                <th key={i} style={styles.thDay}>
+                  {d}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {HOURS.map((h) => (
-              <tr key={h}>
-                <td style={s.hourLabel}>{h}h</td>
+              <tr key={h} style={styles.row}>
+                <td style={styles.tdHour}>{String(h).padStart(2, '0')}:00</td>
                 {DAYS.map((_, d) => {
                   const key = `${d}-${h}`;
 
                   if (mode === 'aggregate') {
                     const count = aggregate[key] || 0;
-                    const { bg, fg } = aggColor(count, total);
+                    const { bg, fg, border } = aggColor(count, total);
                     return (
-                      <td key={d} style={{ ...s.cell, background: bg, color: fg }}>
-                        <span style={s.aggNum}>{count}</span>
+                      <td
+                        key={d}
+                        style={{
+                          ...styles.tdCell,
+                          backgroundColor: bg,
+                          color: fg,
+                          borderColor: border,
+                        }}
+                        title={`${count} de ${total} ocupado(s) às ${h}:00 (${DAYS[d]})`}
+                      >
+                        <span style={styles.aggBadge}>{count}</span>
                       </td>
                     );
                   }
 
-                  // individual
+                  // individual mode
                   const filled = slotSet.has(key);
                   return (
                     <td
                       key={d}
                       style={{
-                        ...s.cell,
-                        background: filled ? '#1e40af' : 'var(--bg-card2)',
+                        ...styles.tdCell,
+                        backgroundColor: filled ? '#1d4ed8' : 'rgba(255, 255, 255, 0.02)',
+                        borderColor: filled ? '#3b82f6' : 'rgba(255, 255, 255, 0.08)',
                         cursor: editable ? 'pointer' : 'default',
-                        border: filled ? '1px solid #3b82f6' : '1px solid var(--border)',
                       }}
                       onClick={() => editable && onToggle && onToggle(d, h)}
-                      title={editable ? (filled ? 'Clique para liberar' : 'Clique para marcar como ocupado') : ''}
+                      title={
+                        editable
+                          ? filled
+                            ? `Ocupado às ${h}:00 (${DAYS[d]}). Clique para liberar.`
+                            : `Livre às ${h}:00 (${DAYS[d]}). Clique para marcar ocupado.`
+                          : filled
+                          ? `Ocupado às ${h}:00 (${DAYS[d]})`
+                          : `Livre às ${h}:00 (${DAYS[d]})`
+                      }
                     >
-                      {filled && <span style={s.dot} />}
+                      {filled && <span style={styles.individualDot} />}
                     </td>
                   );
                 })}
@@ -81,95 +94,166 @@ export default function ScheduleGrid({ mode = 'individual', slots = [], aggregat
         </table>
       </div>
 
-      {/* Legenda */}
-      {mode === 'aggregate' ? (
-        <div style={s.legend}>
-          <LegItem bg="#166534" fg="#bbf7d0" label="0 — todos livres" />
-          <LegItem bg="#14532d" fg="#86efac" label="poucos ocupados" />
-          <LegItem bg="#713f12" fg="#fde68a" label="metade ocupada" />
-          <LegItem bg="#7c2d12" fg="#fdba74" label="maioria ocupada" />
-          <LegItem bg="#450a0a" fg="#fca5a5" label="todos ocupados" />
-        </div>
-      ) : (
-        <div style={s.legend}>
-          <LegItem bg="#1e40af" fg="#fff" label="Horário ocupado (aula / compromisso)" />
-          <LegItem bg="var(--bg-card2)" fg="var(--text-muted)" label="Livre" />
-          {editable && <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 8 }}>Clique nas células para editar</span>}
-        </div>
-      )}
+      {/* Legenda moderna e limpa sem emojis */}
+      <div style={styles.legendContainer}>
+        {mode === 'aggregate' ? (
+          <>
+            <div style={styles.legendGroup}>
+              <LegendItem bg="#14532d" border="#166534" label="0 ocupados (Todos livres)" />
+              <LegendItem bg="#166534" border="#22c55e33" label="Poucos ocupados (≤25%)" />
+              <LegendItem bg="#854d0e" border="#eab30833" label="Parcial (25% - 50%)" />
+              <LegendItem bg="#9a3412" border="#f9731633" label="Maioria ocupada (50% - 75%)" />
+              <LegendItem bg="#7f1d1d" border="#ef444433" label="Crítico (≥75% ocupados)" />
+            </div>
+          </>
+        ) : (
+          <div style={styles.legendGroup}>
+            <LegendItem bg="#1d4ed8" border="#3b82f6" label="Horário Ocupado (Aula / Compromisso)" />
+            <LegendItem bg="rgba(255, 255, 255, 0.04)" border="rgba(255, 255, 255, 0.12)" label="Livre" />
+            {editable && (
+              <span style={styles.legendHint}>
+                Clique nas células da grade para alternar entre livre e ocupado.
+              </span>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function LegItem({ bg, fg, label }) {
+function LegendItem({ bg, border, label }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <span style={{ width: 14, height: 14, borderRadius: 3, background: bg, border: `1px solid ${fg}33`, flexShrink: 0 }} />
-      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{label}</span>
+    <div style={styles.legendItem}>
+      <span
+        style={{
+          ...styles.legendIndicator,
+          backgroundColor: bg,
+          border: `1px solid ${border || 'transparent'}`,
+        }}
+      />
+      <span style={styles.legendLabel}>{label}</span>
     </div>
   );
 }
 
-const s = {
-  wrap: { width: '100%' },
-  tableWrap: { overflowX: 'auto' },
-  table: {
-    borderCollapse: 'collapse',
+const styles = {
+  container: {
     width: '100%',
-    minWidth: 520,
-    fontSize: 12,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
   },
-  th: {
-    padding: '6px 10px',
-    textAlign: 'center',
-    fontWeight: 700,
-    fontSize: 11,
-    color: 'var(--text-muted)',
-    background: 'var(--bg-card)',
-    borderBottom: '2px solid var(--border)',
-    letterSpacing: '0.05em',
-    textTransform: 'uppercase',
+  tableWrapper: {
+    width: '100%',
+    overflowX: 'auto',
+    WebkitOverflowScrolling: 'touch',
+    borderRadius: '8px',
+    border: '1px solid rgba(255, 255, 255, 0.08)',
+    backgroundColor: '#111111',
+  },
+  table: {
+    width: '100%',
+    minWidth: '560px',
+    borderCollapse: 'collapse',
+    fontSize: '12px',
+    userSelect: 'none',
   },
   thHour: {
-    padding: '6px 8px',
-    background: 'var(--bg-card)',
-    borderBottom: '2px solid var(--border)',
-    width: 44,
-  },
-  hourLabel: {
-    padding: '0 8px',
-    fontSize: 11,
-    color: 'var(--text-muted)',
-    fontWeight: 600,
-    textAlign: 'right',
-    whiteSpace: 'nowrap',
-    background: 'var(--bg-card)',
-    borderRight: '1px solid var(--border)',
-  },
-  cell: {
-    width: 52,
-    height: 28,
-    textAlign: 'center',
-    border: '1px solid var(--border)',
-    transition: 'background 0.1s',
-    position: 'relative',
-  },
-  dot: {
-    display: 'inline-block',
-    width: 8, height: 8,
-    borderRadius: '50%',
-    background: '#93c5fd',
-  },
-  aggNum: {
+    width: '64px',
+    padding: '10px 8px',
+    fontSize: '11px',
     fontWeight: 700,
-    fontSize: 11,
-    letterSpacing: 0,
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    color: '#888888',
+    backgroundColor: '#161616',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+    textAlign: 'center',
   },
-  legend: {
+  thDay: {
+    padding: '10px 6px',
+    fontSize: '11px',
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    color: '#e5e5e5',
+    backgroundColor: '#161616',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+    borderLeft: '1px solid rgba(255, 255, 255, 0.05)',
+    textAlign: 'center',
+  },
+  row: {
+    borderBottom: '1px solid rgba(255, 255, 255, 0.04)',
+  },
+  tdHour: {
+    padding: '6px 8px',
+    fontSize: '11px',
+    fontWeight: 600,
+    color: '#888888',
+    backgroundColor: '#141414',
+    borderRight: '1px solid rgba(255, 255, 255, 0.08)',
+    textAlign: 'center',
+    whiteSpace: 'nowrap',
+  },
+  tdCell: {
+    height: '28px',
+    minWidth: '50px',
+    textAlign: 'center',
+    verticalAlign: 'middle',
+    borderLeft: '1px solid rgba(255, 255, 255, 0.04)',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.04)',
+    transition: 'background-color 0.12s ease, transform 0.12s ease',
+    padding: '2px',
+  },
+  aggBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '11px',
+    fontWeight: 700,
+    lineHeight: 1,
+  },
+  individualDot: {
+    display: 'inline-block',
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: '#93c5fd',
+    boxShadow: '0 0 6px rgba(147, 197, 253, 0.5)',
+  },
+  legendContainer: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '8px 20px',
-    marginTop: 14,
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px',
+    padding: '8px 4px',
+  },
+  legendGroup: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '12px 18px',
+  },
+  legendItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+  },
+  legendIndicator: {
+    width: '12px',
+    height: '12px',
+    borderRadius: '3px',
+    flexShrink: 0,
+  },
+  legendLabel: {
+    fontSize: '12px',
+    color: '#a3a3a3',
+  },
+  legendHint: {
+    fontSize: '12px',
+    color: '#3b82f6',
+    fontWeight: 500,
   },
 };

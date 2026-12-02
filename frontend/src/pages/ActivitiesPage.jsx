@@ -638,11 +638,122 @@ function EventFormModal({ item, initialDate, onClose, onSaved }) {
   );
 }
 
+// ── Painel Lateral (Mini Cal, KPIs e Filtros de Agendas) ──────
+function SidebarPanel({
+  currentYear,
+  currentMonth,
+  viewDate,
+  setViewDate,
+  stats,
+  selectAllCategories,
+  activeCategories,
+  toggleCategory,
+  onClose,
+  isDrawer,
+}) {
+  return (
+    <div style={isDrawer ? s.gCalSidebarDrawer : s.gCalSidebar}>
+      {isDrawer && (
+        <div style={s.drawerHeader}>
+          <div style={s.drawerTitle}>Filtros & Resumo</div>
+          <button style={s.closeBtn} onClick={onClose}>✕</button>
+        </div>
+      )}
+
+      {/* Mini Calendar Widget */}
+      <div style={s.sidebarSection}>
+        <MiniCalendar
+          currentYear={currentYear}
+          currentMonth={currentMonth}
+          selectedDate={viewDate}
+          onSelectDate={(d) => {
+            setViewDate(d);
+            if (isDrawer && onClose) onClose();
+          }}
+        />
+      </div>
+
+      {/* KPI Summary */}
+      <div style={s.sidebarSection}>
+        <div style={s.sidebarSectionHeader}>Resumo de Compromissos</div>
+        <div style={s.kpiMiniGrid}>
+          <div style={s.kpiMiniCard}>
+            <div style={s.kpiMiniVal}>{stats.next7Days}</div>
+            <div style={s.kpiMiniLbl}>Próximos 7 Dias</div>
+          </div>
+          <div style={s.kpiMiniCard}>
+            <div style={s.kpiMiniVal}>{stats.open}</div>
+            <div style={s.kpiMiniLbl}>Em Aberto</div>
+          </div>
+          <div style={s.kpiMiniCard}>
+            <div style={{ ...s.kpiMiniVal, color: '#ef4444' }}>{stats.high}</div>
+            <div style={s.kpiMiniLbl}>Alta Prioridade</div>
+          </div>
+          <div style={s.kpiMiniCard}>
+            <div style={{ ...s.kpiMiniVal, color: '#10b981' }}>{stats.completed}</div>
+            <div style={s.kpiMiniLbl}>Concluídas</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Categorias / Agendas */}
+      <div style={s.sidebarSection}>
+        <div style={s.sidebarSectionHeaderRow}>
+          <span style={s.sidebarSectionHeader}>Minhas Agendas</span>
+          <button style={s.sidebarLinkBtn} onClick={selectAllCategories}>
+            Todas
+          </button>
+        </div>
+        <div style={s.categoryFilterList}>
+          {CATEGORIES.map((cat) => {
+            const color = getCategoryColor(cat);
+            const isChecked = activeCategories.has(cat);
+            return (
+              <label key={cat} style={s.categoryCheckItem}>
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleCategory(cat)}
+                  style={{ accentColor: color.bg }}
+                />
+                <span
+                  style={{
+                    ...s.categoryDot,
+                    backgroundColor: color.bg,
+                  }}
+                />
+                <span style={s.categoryCheckLabel}>{cat}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Componente Principal: Google Agenda ───────────────────────
 export default function ActivitiesPage() {
   const { isAdmin } = useAuth();
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Responsividade
+  const [windowWidth, setWindowWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1200
+  );
+  const [showMobileSidebar, setShowMobileSidebar] = useState(false);
+
+  useEffect(() => {
+    function handleResize() {
+      setWindowWidth(window.innerWidth);
+    }
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const isMobile = windowWidth < 768;
+  const isTablet = windowWidth < 1024;
 
   // Navegação no Calendário (Ano / Mês / Data Selecionada)
   const [viewDate, setViewDate] = useState(() => new Date());
@@ -920,6 +1031,16 @@ export default function ActivitiesPage() {
       {/* ── Top Bar / Google Calendar Header ── */}
       <header style={s.gCalHeader}>
         <div style={s.headerLeft}>
+          {isTablet && (
+            <button
+              style={s.sidebarToggleBtn}
+              onClick={() => setShowMobileSidebar(!showMobileSidebar)}
+              title="Abrir painel lateral com mini calendário e filtros"
+            >
+              ☰
+            </button>
+          )}
+
           <button style={s.todayBtn} onClick={handleToday}>
             Hoje
           </button>
@@ -931,24 +1052,26 @@ export default function ActivitiesPage() {
               ›
             </button>
           </div>
-          <h1 style={s.currentMonthTitle}>
-            {MONTHS[currentMonth]} de {currentYear}
+          <h1 style={isMobile ? s.currentMonthTitleMobile : s.currentMonthTitle}>
+            {MONTHS[currentMonth]} {isMobile ? currentYear : `de ${currentYear}`}
           </h1>
         </div>
 
         <div style={s.headerRight}>
-          <div style={s.searchBox}>
-            <input
-              style={s.searchInput}
-              type="text"
-              placeholder="Pesquisar atividades..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button style={s.clearSearchBtn} onClick={() => setSearch('')}>✕</button>
-            )}
-          </div>
+          {!isMobile && (
+            <div style={s.searchBox}>
+              <input
+                style={s.searchInput}
+                type="text"
+                placeholder="Pesquisar atividades..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button style={s.clearSearchBtn} onClick={() => setSearch('')}>✕</button>
+              )}
+            </div>
+          )}
 
           <div style={s.viewToggleGroup}>
             <button
@@ -980,99 +1103,110 @@ export default function ActivitiesPage() {
             </button>
           </div>
 
-          <button
-            style={s.manualReminderHeaderBtn}
-            onClick={() => setReminderModalItem('open')}
-            title="Disparar lembretes por e-mail manualmente (teste ou equipe)"
-          >
-            Disparo Manual de E-mail
-          </button>
+          {!isMobile && (
+            <>
+              <button
+                style={s.manualReminderHeaderBtn}
+                onClick={() => setReminderModalItem('open')}
+                title="Disparar lembretes por e-mail manualmente (teste ou equipe)"
+              >
+                Disparo Manual
+              </button>
 
-          <button
-            style={s.tomorrowCheckBtn}
-            onClick={handleCheckTomorrow}
-            disabled={checkingTomorrow}
-            title="Verifica se há eventos agendados para amanhã e dispara os e-mails pendentes"
-          >
-            {checkingTomorrow ? 'Verificando...' : 'Verificar Amanhã'}
-          </button>
+              <button
+                style={s.tomorrowCheckBtn}
+                onClick={handleCheckTomorrow}
+                disabled={checkingTomorrow}
+                title="Verifica se há eventos agendados para amanhã e dispara os e-mails pendentes"
+              >
+                {checkingTomorrow ? '...' : 'Verificar Amanhã'}
+              </button>
+            </>
+          )}
 
           <button style={s.gCalCreateBtn} onClick={() => handleOpenCreate()}>
-            + Criar Atividade
+            + Criar
           </button>
         </div>
       </header>
 
+      {/* ── Mobile/Tablet Search bar when on mobile ── */}
+      {isMobile && (
+        <div style={s.mobileSearchWrapper}>
+          <div style={s.mobileSearchBox}>
+            <input
+              style={s.searchInput}
+              type="text"
+              placeholder="Pesquisar atividades..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button style={s.clearSearchBtn} onClick={() => setSearch('')}>✕</button>
+            )}
+          </div>
+          <button
+            style={s.mobileSecondaryBtn}
+            onClick={() => setReminderModalItem('open')}
+            title="Disparo de lembrete"
+          >
+            ✉️
+          </button>
+          <button
+            style={s.mobileSecondaryBtn}
+            onClick={handleCheckTomorrow}
+            disabled={checkingTomorrow}
+            title="Verificar amanhã"
+          >
+            🔔
+          </button>
+        </div>
+      )}
+
       {/* ── Main Layout: Sidebar + Calendar Grid ── */}
       <div style={s.gCalBody}>
-        {/* Left Sidebar */}
-        <aside style={s.gCalSidebar}>
-          {/* Mini Calendar Widget */}
-          <div style={s.sidebarSection}>
-            <MiniCalendar
+        {/* Left Sidebar (Desktop) */}
+        {!isTablet && (
+          <aside style={s.gCalSidebar}>
+            <SidebarPanel
               currentYear={currentYear}
               currentMonth={currentMonth}
-              selectedDate={viewDate}
-              onSelectDate={(d) => setViewDate(d)}
+              viewDate={viewDate}
+              setViewDate={setViewDate}
+              stats={stats}
+              activeCategories={activeCategories}
+              toggleCategory={toggleCategory}
+              selectAllCategories={selectAllCategories}
             />
-          </div>
+          </aside>
+        )}
 
-          {/* KPI Summary */}
-          <div style={s.sidebarSection}>
-            <div style={s.sidebarSectionHeader}>Resumo de Compromissos</div>
-            <div style={s.kpiMiniGrid}>
-              <div style={s.kpiMiniCard}>
-                <div style={s.kpiMiniVal}>{stats.next7Days}</div>
-                <div style={s.kpiMiniLbl}>Próximos 7 Dias</div>
+        {/* Drawer Lateral para Tablet / Mobile */}
+        {isTablet && showMobileSidebar && (
+          <div style={s.mobileDrawerOverlay} onClick={() => setShowMobileSidebar(false)}>
+            <div style={s.mobileDrawerContent} onClick={(e) => e.stopPropagation()}>
+              <div style={s.mobileDrawerHeader}>
+                <span style={s.mobileDrawerTitle}>Filtros e Calendário</span>
+                <button style={s.mobileDrawerCloseBtn} onClick={() => setShowMobileSidebar(false)}>
+                  ✕
+                </button>
               </div>
-              <div style={s.kpiMiniCard}>
-                <div style={s.kpiMiniVal}>{stats.open}</div>
-                <div style={s.kpiMiniLbl}>Em Aberto</div>
-              </div>
-              <div style={s.kpiMiniCard}>
-                <div style={{ ...s.kpiMiniVal, color: '#ef4444' }}>{stats.high}</div>
-                <div style={s.kpiMiniLbl}>Alta Prioridade</div>
-              </div>
-              <div style={s.kpiMiniCard}>
-                <div style={{ ...s.kpiMiniVal, color: '#10b981' }}>{stats.completed}</div>
-                <div style={s.kpiMiniLbl}>Concluídas</div>
-              </div>
+              <SidebarPanel
+                currentYear={currentYear}
+                currentMonth={currentMonth}
+                viewDate={viewDate}
+                setViewDate={(d) => {
+                  setViewDate(d);
+                  setShowMobileSidebar(false);
+                }}
+                stats={stats}
+                activeCategories={activeCategories}
+                toggleCategory={toggleCategory}
+                selectAllCategories={selectAllCategories}
+              />
             </div>
           </div>
-
-          {/* Categorias / Agendas */}
-          <div style={s.sidebarSection}>
-            <div style={s.sidebarSectionHeaderRow}>
-              <span style={s.sidebarSectionHeader}>Minhas Agendas</span>
-              <button style={s.sidebarLinkBtn} onClick={selectAllCategories}>
-                Todas
-              </button>
-            </div>
-            <div style={s.categoryFilterList}>
-              {CATEGORIES.map((cat) => {
-                const color = getCategoryColor(cat);
-                const isChecked = activeCategories.has(cat);
-                return (
-                  <label key={cat} style={s.categoryCheckItem}>
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleCategory(cat)}
-                      style={{ accentColor: color.bg }}
-                    />
-                    <span
-                      style={{
-                        ...s.categoryDot,
-                        backgroundColor: color.bg,
-                      }}
-                    />
-                    <span style={s.categoryCheckLabel}>{cat}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-        </aside>
+        )}
 
         {/* Main Calendar View Area */}
         <main style={s.gCalMain}>
@@ -1085,7 +1219,7 @@ export default function ActivitiesPage() {
               <div style={s.monthHeaderGrid}>
                 {WEEKDAYS.map((wd, i) => (
                   <div key={i} style={s.monthHeaderCell}>
-                    {wd.toUpperCase()}
+                    {isMobile ? wd.slice(0, 3).toUpperCase() : wd.toUpperCase()}
                   </div>
                 ))}
               </div>
@@ -1104,6 +1238,7 @@ export default function ActivitiesPage() {
                         ...s.monthCell,
                         ...(isCurrentMonth ? {} : s.monthCellOtherMonth),
                         ...(isToday ? s.monthCellToday : {}),
+                        ...(isMobile ? s.monthCellMobile : {}),
                       }}
                       onClick={() => handleOpenCreate(date)}
                     >
@@ -1113,6 +1248,7 @@ export default function ActivitiesPage() {
                             ...s.monthDayNumber,
                             ...(isToday ? s.monthDayNumberToday : {}),
                             ...(isCurrentMonth ? {} : s.monthDayNumberMuted),
+                            ...(isMobile ? s.monthDayNumberMobile : {}),
                           }}
                         >
                           {dayNum}
@@ -1121,7 +1257,7 @@ export default function ActivitiesPage() {
 
                       {/* Lista de Eventos no Dia */}
                       <div style={s.monthCellEvents}>
-                        {dayEvents.slice(0, 3).map((act) => {
+                        {dayEvents.slice(0, isMobile ? 2 : 3).map((act) => {
                           const catColor = getCategoryColor(act.categoria);
                           return (
                             <div
@@ -1131,6 +1267,7 @@ export default function ActivitiesPage() {
                                 backgroundColor: catColor.bg,
                                 color: catColor.text,
                                 opacity: act.concluida ? 0.5 : 1,
+                                ...(isMobile ? s.eventChipMobile : {}),
                               }}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1138,13 +1275,13 @@ export default function ActivitiesPage() {
                               }}
                               title={`${act.hora ? act.hora + ' - ' : ''}${act.titulo}`}
                             >
-                              <span style={s.eventChipTime}>{act.hora || '•'}</span>
+                              {!isMobile && <span style={s.eventChipTime}>{act.hora || '•'}</span>}
                               <span style={s.eventChipTitle}>{act.titulo}</span>
                             </div>
                           );
                         })}
 
-                        {dayEvents.length > 3 && (
+                        {dayEvents.length > (isMobile ? 2 : 3) && (
                           <div
                             style={s.moreEventsPill}
                             onClick={(e) => {
@@ -1153,7 +1290,7 @@ export default function ActivitiesPage() {
                               setViewMode('agenda');
                             }}
                           >
-                            +{dayEvents.length - 3} mais
+                            +{dayEvents.length - (isMobile ? 2 : 3)}
                           </div>
                         )}
                       </div>
@@ -1164,76 +1301,78 @@ export default function ActivitiesPage() {
             </div>
           ) : viewMode === 'semana' ? (
             /* ── Visualização: Grade de Semana ── */
-            <div style={s.weekViewWrapper}>
-              <div style={s.weekHeaderGrid}>
-                {weekDays.map((d, i) => {
-                  const dateKey = formatDateISO(d);
-                  const isToday = dateKey === todayStr;
-                  return (
-                    <div
-                      key={i}
-                      style={{
-                        ...s.weekHeaderCell,
-                        ...(isToday ? s.weekHeaderCellToday : {}),
-                      }}
-                    >
-                      <div style={s.weekHeaderWeekday}>{WEEKDAYS[d.getDay()]}</div>
+            <div style={s.weekScrollContainer}>
+              <div style={s.weekViewWrapper}>
+                <div style={s.weekHeaderGrid}>
+                  {weekDays.map((d, i) => {
+                    const dateKey = formatDateISO(d);
+                    const isToday = dateKey === todayStr;
+                    return (
                       <div
+                        key={i}
                         style={{
-                          ...s.weekHeaderDayNum,
-                          ...(isToday ? s.weekHeaderDayNumToday : {}),
+                          ...s.weekHeaderCell,
+                          ...(isToday ? s.weekHeaderCellToday : {}),
                         }}
                       >
-                        {d.getDate()}
+                        <div style={s.weekHeaderWeekday}>{WEEKDAYS[d.getDay()]}</div>
+                        <div
+                          style={{
+                            ...s.weekHeaderDayNum,
+                            ...(isToday ? s.weekHeaderDayNumToday : {}),
+                          }}
+                        >
+                          {d.getDate()}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
 
-              <div style={s.weekColumnsGrid}>
-                {weekDays.map((d, i) => {
-                  const dateKey = formatDateISO(d);
-                  const isToday = dateKey === todayStr;
-                  const dayEvents = activitiesByDate[dateKey] || [];
+                <div style={s.weekColumnsGrid}>
+                  {weekDays.map((d, i) => {
+                    const dateKey = formatDateISO(d);
+                    const isToday = dateKey === todayStr;
+                    const dayEvents = activitiesByDate[dateKey] || [];
 
-                  return (
-                    <div
-                      key={i}
-                      style={{
-                        ...s.weekColumn,
-                        ...(isToday ? s.weekColumnToday : {}),
-                      }}
-                      onClick={() => handleOpenCreate(d)}
-                    >
-                      {dayEvents.length === 0 ? (
-                        <div style={s.weekEmptyCol}>Clique para agendar</div>
-                      ) : (
-                        dayEvents.map((act) => {
-                          const catColor = getCategoryColor(act.categoria);
-                          return (
-                            <div
-                              key={act._id}
-                              style={{
-                                ...s.weekEventCard,
-                                borderLeftColor: catColor.bg,
-                                backgroundColor: catColor.lightBg,
-                              }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDetailsEvent(act);
-                              }}
-                            >
-                              <div style={s.weekEventTime}>{act.hora || 'Horário flexível'}</div>
-                              <div style={s.weekEventTitle}>{act.titulo}</div>
-                              {act.local && <div style={s.weekEventSub}>{act.local}</div>}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  );
-                })}
+                    return (
+                      <div
+                        key={i}
+                        style={{
+                          ...s.weekColumn,
+                          ...(isToday ? s.weekColumnToday : {}),
+                        }}
+                        onClick={() => handleOpenCreate(d)}
+                      >
+                        {dayEvents.length === 0 ? (
+                          <div style={s.weekEmptyCol}>+</div>
+                        ) : (
+                          dayEvents.map((act) => {
+                            const catColor = getCategoryColor(act.categoria);
+                            return (
+                              <div
+                                key={act._id}
+                                style={{
+                                  ...s.weekEventCard,
+                                  borderLeftColor: catColor.bg,
+                                  backgroundColor: catColor.lightBg,
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDetailsEvent(act);
+                                }}
+                              >
+                                <div style={s.weekEventTime}>{act.hora || 'Horário flexível'}</div>
+                                <div style={s.weekEventTitle}>{act.titulo}</div>
+                                {act.local && <div style={s.weekEventSub}>{act.local}</div>}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           ) : (
@@ -1258,10 +1397,24 @@ export default function ActivitiesPage() {
                           ...s.agendaCard,
                           borderLeftColor: catColor.bg,
                           opacity: act.concluida ? 0.6 : 1,
+                          flexDirection: isMobile ? 'column' : 'row',
+                          alignItems: isMobile ? 'flex-start' : 'center',
                         }}
                         onClick={() => setDetailsEvent(act)}
                       >
-                        <div style={s.agendaCardDateCol}>
+                        <div
+                          style={{
+                            ...s.agendaCardDateCol,
+                            borderRight: isMobile ? 'none' : '1px solid var(--border)',
+                            borderBottom: isMobile ? '1px solid var(--border)' : 'none',
+                            paddingBottom: isMobile ? 8 : 0,
+                            paddingRight: isMobile ? 0 : 14,
+                            width: isMobile ? '100%' : 'auto',
+                            flexDirection: isMobile ? 'row' : 'column',
+                            gap: isMobile ? 12 : 2,
+                            justifyContent: isMobile ? 'flex-start' : 'center',
+                          }}
+                        >
                           <div style={s.agendaCardDayNumber}>{actDate.getDate()}</div>
                           <div style={s.agendaCardMonth}>
                             {MONTHS[actDate.getMonth()]?.slice(0, 3)}
@@ -1373,13 +1526,13 @@ export default function ActivitiesPage() {
   );
 }
 
-// ── Estilos Google Agenda (Dark Theme) ────────────────────────
+// ── Estilos Google Agenda (Dark Theme & Responsivo) ────────────
 const s = {
   googleAgendaWrapper: {
     display: 'flex',
     flexDirection: 'column',
     height: 'calc(100vh - 120px)',
-    minHeight: 650,
+    minHeight: 580,
     background: 'var(--bg)',
     color: 'var(--text-primary)',
     margin: '-16px -16px 0 -16px',
@@ -1391,25 +1544,34 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: '12px 20px',
+    padding: '10px 14px',
     borderBottom: '1px solid var(--border)',
     background: 'var(--card-bg)',
-    gap: 16,
+    gap: 10,
     flexWrap: 'wrap',
     flexShrink: 0,
   },
   headerLeft: {
     display: 'flex',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
+  },
+  sidebarToggleBtn: {
+    background: 'transparent',
+    border: '1px solid var(--border)',
+    color: 'var(--text-primary)',
+    padding: '6px 10px',
+    borderRadius: 'var(--radius)',
+    fontSize: 14,
+    cursor: 'pointer',
   },
   todayBtn: {
     background: 'transparent',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    padding: '7px 14px',
+    padding: '6px 12px',
     borderRadius: 'var(--radius)',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 500,
     cursor: 'pointer',
     transition: 'background 0.15s',
@@ -1417,15 +1579,15 @@ const s = {
   navArrows: {
     display: 'flex',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   arrowBtn: {
     background: 'transparent',
     border: 'none',
     color: 'var(--text-primary)',
-    fontSize: 20,
-    width: 32,
-    height: 32,
+    fontSize: 18,
+    width: 28,
+    height: 28,
     borderRadius: '50%',
     display: 'flex',
     alignItems: 'center',
@@ -1433,7 +1595,13 @@ const s = {
     cursor: 'pointer',
   },
   currentMonthTitle: {
-    fontSize: 18,
+    fontSize: 16,
+    fontWeight: 600,
+    margin: 0,
+    color: 'var(--text-primary)',
+  },
+  currentMonthTitleMobile: {
+    fontSize: 14,
     fontWeight: 600,
     margin: 0,
     color: 'var(--text-primary)',
@@ -1441,22 +1609,44 @@ const s = {
   headerRight: {
     display: 'flex',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     flexWrap: 'wrap',
   },
   searchBox: {
     position: 'relative',
-    width: 220,
+    width: 200,
+  },
+  mobileSearchWrapper: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    padding: '8px 12px',
+    background: 'var(--card-bg)',
+    borderBottom: '1px solid var(--border)',
+  },
+  mobileSearchBox: {
+    flex: 1,
+    position: 'relative',
+  },
+  mobileSecondaryBtn: {
+    background: 'transparent',
+    border: '1px solid var(--border)',
+    color: 'var(--text-primary)',
+    padding: '6px 10px',
+    borderRadius: 'var(--radius)',
+    fontSize: 14,
+    cursor: 'pointer',
   },
   searchInput: {
     width: '100%',
     background: 'var(--bg)',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    padding: '7px 12px',
+    padding: '6px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 13,
+    fontSize: 12,
     outline: 'none',
+    boxSizing: 'border-box',
   },
   clearSearchBtn: {
     position: 'absolute',
@@ -1479,8 +1669,8 @@ const s = {
     background: 'transparent',
     border: 'none',
     color: 'var(--text-muted)',
-    padding: '7px 12px',
-    fontSize: 12,
+    padding: '6px 10px',
+    fontSize: 11,
     fontWeight: 500,
     cursor: 'pointer',
   },
@@ -1493,18 +1683,18 @@ const s = {
     background: 'transparent',
     border: '1px solid var(--border)',
     color: 'var(--text-muted)',
-    padding: '7px 12px',
+    padding: '6px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 12,
+    fontSize: 11,
     cursor: 'pointer',
   },
   manualReminderHeaderBtn: {
     background: 'rgba(2, 132, 199, 0.15)',
     border: '1px solid #0284c7',
     color: '#38bdf8',
-    padding: '7px 12px',
+    padding: '6px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 600,
     cursor: 'pointer',
   },
@@ -1512,9 +1702,9 @@ const s = {
     background: '#0284c7',
     color: '#ffffff',
     border: 'none',
-    padding: '8px 16px',
-    borderRadius: 20,
-    fontSize: 13,
+    padding: '6px 12px',
+    borderRadius: 16,
+    fontSize: 12,
     fontWeight: 600,
     cursor: 'pointer',
     boxShadow: '0 2px 6px rgba(2, 132, 199, 0.3)',
@@ -1525,25 +1715,68 @@ const s = {
     display: 'flex',
     flex: 1,
     overflow: 'hidden',
+    position: 'relative',
   },
 
-  // ── Sidebar Lateral ──
+  // ── Sidebar Lateral (Desktop) ──
   gCalSidebar: {
-    width: 260,
-    minWidth: 240,
+    width: 250,
+    minWidth: 230,
     borderRight: '1px solid var(--border)',
     background: 'var(--card-bg)',
+    padding: '14px',
+    overflowY: 'auto',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 16,
+    flexShrink: 0,
+  },
+
+  // ── Drawer Mobile / Tablet ──
+  mobileDrawerOverlay: {
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(0, 0, 0, 0.65)',
+    zIndex: 900,
+    display: 'flex',
+    justifyContent: 'flex-start',
+  },
+  mobileDrawerContent: {
+    width: 'min(82vw, 300px)',
+    height: '100%',
+    background: 'var(--card-bg)',
+    borderRight: '1px solid var(--border)',
     padding: '16px',
     overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
-    gap: 20,
-    flexShrink: 0,
+    gap: 16,
+    boxShadow: '4px 0 20px rgba(0,0,0,0.5)',
   },
+  mobileDrawerHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 10,
+    borderBottom: '1px solid var(--border)',
+  },
+  mobileDrawerTitle: {
+    fontSize: 14,
+    fontWeight: 700,
+    color: 'var(--text-primary)',
+  },
+  mobileDrawerCloseBtn: {
+    background: 'transparent',
+    border: 'none',
+    color: 'var(--text-muted)',
+    fontSize: 16,
+    cursor: 'pointer',
+  },
+
   sidebarSection: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 10,
+    gap: 8,
   },
   sidebarSectionHeaderRow: {
     display: 'flex',
@@ -1551,11 +1784,11 @@ const s = {
     alignItems: 'center',
   },
   sidebarSectionHeader: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 700,
     color: 'var(--text-muted)',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   sidebarLinkBtn: {
     background: 'transparent',
@@ -1567,40 +1800,40 @@ const s = {
   kpiMiniGrid: {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
-    gap: 8,
+    gap: 6,
   },
   kpiMiniCard: {
     background: 'var(--bg)',
     border: '1px solid var(--border)',
     borderRadius: 'var(--radius)',
-    padding: '8px 10px',
+    padding: '6px 8px',
   },
   kpiMiniVal: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 700,
     color: 'var(--text-primary)',
   },
   kpiMiniLbl: {
-    fontSize: 11,
+    fontSize: 10,
     color: 'var(--text-muted)',
     marginTop: 2,
   },
   categoryFilterList: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 8,
+    gap: 6,
   },
   categoryCheckItem: {
     display: 'flex',
     alignItems: 'center',
     gap: 8,
-    fontSize: 13,
+    fontSize: 12,
     cursor: 'pointer',
     color: 'var(--text-primary)',
   },
   categoryDot: {
-    width: 10,
-    height: 10,
+    width: 8,
+    height: 8,
     borderRadius: '50%',
     flexShrink: 0,
   },
@@ -1615,7 +1848,7 @@ const s = {
   miniCal: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 6,
+    gap: 4,
   },
   miniCalWeekdays: {
     display: 'grid',
@@ -1623,7 +1856,7 @@ const s = {
     textAlign: 'center',
   },
   miniCalWeekday: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 600,
     color: 'var(--text-muted)',
   },
@@ -1633,15 +1866,15 @@ const s = {
     gap: 2,
   },
   miniCalCellEmpty: {
-    height: 26,
+    height: 24,
   },
   miniCalCell: {
-    height: 26,
+    height: 24,
     background: 'transparent',
     border: 'none',
     borderRadius: '50%',
     color: 'var(--text-primary)',
-    fontSize: 11,
+    fontSize: 10,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
@@ -1671,12 +1904,13 @@ const s = {
     flexDirection: 'column',
     overflow: 'hidden',
     background: 'var(--bg)',
+    minWidth: 0,
   },
   loadingBox: {
-    padding: 40,
+    padding: 30,
     textAlign: 'center',
     color: 'var(--text-muted)',
-    fontSize: 14,
+    fontSize: 13,
   },
 
   // ── Grade Mensal (Month View) ──
@@ -1694,9 +1928,9 @@ const s = {
     flexShrink: 0,
   },
   monthHeaderCell: {
-    padding: '8px 4px',
+    padding: '6px 2px',
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 600,
     color: 'var(--text-muted)',
     letterSpacing: 0.5,
@@ -1712,20 +1946,24 @@ const s = {
   monthCell: {
     borderRight: '1px solid var(--border)',
     borderBottom: '1px solid var(--border)',
-    padding: '6px 6px',
-    minHeight: 100,
+    padding: '4px 4px',
+    minHeight: 80,
     minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
-    gap: 4,
+    gap: 2,
     cursor: 'pointer',
     background: 'var(--bg)',
     transition: 'background 0.1s',
     overflow: 'hidden',
   },
+  monthCellMobile: {
+    padding: '2px 2px',
+    minHeight: 60,
+  },
   monthCellOtherMonth: {
     background: 'rgba(0, 0, 0, 0.18)',
-    opacity: 0.5,
+    opacity: 0.45,
   },
   monthCellToday: {
     background: 'rgba(2, 132, 199, 0.05)',
@@ -1733,18 +1971,23 @@ const s = {
   monthCellTop: {
     display: 'flex',
     justifyContent: 'center',
-    marginBottom: 2,
+    marginBottom: 1,
   },
   monthDayNumber: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 600,
     color: 'var(--text-primary)',
-    width: 24,
-    height: 24,
+    width: 20,
+    height: 20,
     borderRadius: '50%',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  monthDayNumberMobile: {
+    fontSize: 10,
+    width: 18,
+    height: 18,
   },
   monthDayNumberToday: {
     background: '#0284c7',
@@ -1757,29 +2000,33 @@ const s = {
   monthCellEvents: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 3,
+    gap: 2,
     overflow: 'hidden',
     minWidth: 0,
     width: '100%',
   },
   eventChip: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 500,
-    padding: '2px 6px',
+    padding: '1px 4px',
     borderRadius: 3,
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     display: 'flex',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
     cursor: 'pointer',
     minWidth: 0,
     maxWidth: '100%',
     boxSizing: 'border-box',
   },
+  eventChipMobile: {
+    fontSize: 9,
+    padding: '1px 3px',
+  },
   eventChipTime: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: 700,
     opacity: 0.9,
     flexShrink: 0,
@@ -1791,18 +2038,27 @@ const s = {
     minWidth: 0,
   },
   moreEventsPill: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: 600,
     color: 'var(--text-muted)',
-    padding: '1px 4px',
+    padding: '1px 2px',
     cursor: 'pointer',
+    textAlign: 'center',
   },
 
   // ── Grade Semanal (Week View) ──
+  weekScrollContainer: {
+    flex: 1,
+    overflowX: 'auto',
+    overflowY: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+  },
   weekViewWrapper: {
     display: 'flex',
     flexDirection: 'column',
     flex: 1,
+    minWidth: 620,
     overflow: 'hidden',
   },
   weekHeaderGrid: {
@@ -1813,7 +2069,7 @@ const s = {
     flexShrink: 0,
   },
   weekHeaderCell: {
-    padding: '10px 4px',
+    padding: '8px 4px',
     textAlign: 'center',
     borderRight: '1px solid var(--border)',
     minWidth: 0,
@@ -1822,15 +2078,15 @@ const s = {
     background: 'rgba(2, 132, 199, 0.08)',
   },
   weekHeaderWeekday: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 600,
     color: 'var(--text-muted)',
     textTransform: 'uppercase',
   },
   weekHeaderDayNum: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 700,
-    marginTop: 4,
+    marginTop: 2,
     color: 'var(--text-primary)',
   },
   weekHeaderDayNumToday: {
@@ -1844,10 +2100,10 @@ const s = {
   },
   weekColumn: {
     borderRight: '1px solid var(--border)',
-    padding: '8px',
+    padding: '6px',
     display: 'flex',
     flexDirection: 'column',
-    gap: 8,
+    gap: 6,
     cursor: 'pointer',
     minWidth: 0,
   },
@@ -1855,33 +2111,34 @@ const s = {
     background: 'rgba(2, 132, 199, 0.03)',
   },
   weekEmptyCol: {
-    fontSize: 11,
+    fontSize: 12,
     color: 'var(--text-muted)',
-    opacity: 0.4,
+    opacity: 0.3,
     textAlign: 'center',
-    marginTop: 20,
+    marginTop: 14,
   },
   weekEventCard: {
-    borderLeft: '4px solid #0284c7',
+    borderLeft: '3px solid #0284c7',
     borderRadius: 'var(--radius)',
-    padding: '8px 10px',
+    padding: '6px 8px',
     display: 'flex',
     flexDirection: 'column',
-    gap: 4,
+    gap: 2,
     cursor: 'pointer',
   },
   weekEventTime: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 700,
     color: 'var(--text-primary)',
   },
   weekEventTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 600,
     color: 'var(--text-primary)',
+    wordBreak: 'break-word',
   },
   weekEventSub: {
-    fontSize: 11,
+    fontSize: 10,
     color: 'var(--text-muted)',
   },
 
@@ -1889,53 +2146,49 @@ const s = {
   agendaViewWrapper: {
     flex: 1,
     overflowY: 'auto',
-    padding: '20px',
+    padding: '14px',
   },
   agendaEmpty: {
     textAlign: 'center',
-    padding: '40px 20px',
+    padding: '30px 14px',
     color: 'var(--text-muted)',
-    fontSize: 14,
+    fontSize: 13,
   },
   agendaList: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 12,
+    gap: 10,
     maxWidth: 900,
     margin: '0 auto',
   },
   agendaCard: {
     background: 'var(--card-bg)',
     border: '1px solid var(--border)',
-    borderLeft: '5px solid #0284c7',
+    borderLeft: '4px solid #0284c7',
     borderRadius: 'var(--radius)',
-    padding: '14px 18px',
+    padding: '12px 14px',
     display: 'flex',
-    alignItems: 'center',
-    gap: 16,
+    gap: 12,
     cursor: 'pointer',
   },
   agendaCardDateCol: {
     display: 'flex',
-    flexDirection: 'column',
     alignItems: 'center',
-    minWidth: 50,
-    borderRight: '1px solid var(--border)',
-    paddingRight: 14,
+    minWidth: 46,
   },
   agendaCardDayNumber: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: 700,
     color: 'var(--text-primary)',
   },
   agendaCardMonth: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 700,
     textTransform: 'uppercase',
     color: '#0284c7',
   },
   agendaCardWeekday: {
-    fontSize: 11,
+    fontSize: 10,
     color: 'var(--text-muted)',
   },
   agendaCardContent: {
@@ -1943,43 +2196,47 @@ const s = {
     display: 'flex',
     flexDirection: 'column',
     gap: 4,
+    minWidth: 0,
   },
   agendaCardTopRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexWrap: 'wrap',
   },
   categoryPill: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 600,
-    padding: '2px 8px',
+    padding: '1px 6px',
     borderRadius: 4,
   },
   priorityText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 600,
   },
   completedTag: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#10b981',
     fontWeight: 600,
   },
   agendaCardTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: 600,
     margin: '2px 0',
     color: 'var(--text-primary)',
+    wordBreak: 'break-word',
   },
   agendaCardMeta: {
     display: 'flex',
-    gap: 14,
-    fontSize: 12,
+    gap: 10,
+    fontSize: 11,
     color: 'var(--text-muted)',
+    flexWrap: 'wrap',
   },
   agendaCardDesc: {
-    fontSize: 12,
+    fontSize: 11,
     color: 'var(--text-muted)',
-    marginTop: 4,
+    marginTop: 2,
   },
   agendaCardActions: {
     display: 'flex',
@@ -1989,13 +2246,14 @@ const s = {
     background: 'transparent',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    padding: '6px 12px',
+    padding: '5px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 12,
+    fontSize: 11,
     cursor: 'pointer',
+    whiteSpace: 'nowrap',
   },
 
-  // ── Modais ──
+  // ── Modais Responsivos ──
   overlay: {
     position: 'fixed',
     inset: 0,
@@ -2003,7 +2261,7 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
+    padding: 12,
     zIndex: 1000,
   },
   detailsModal: {
@@ -2011,19 +2269,20 @@ const s = {
     border: '1px solid var(--border)',
     borderRadius: 'var(--radius)',
     width: '100%',
-    maxWidth: 520,
-    overflow: 'hidden',
+    maxWidth: 'min(96vw, 520px)',
+    maxHeight: '92vh',
+    overflowY: 'auto',
     boxShadow: '0 12px 30px rgba(0, 0, 0, 0.5)',
   },
   detailsHeaderBar: {
-    padding: '12px 18px',
+    padding: '10px 14px',
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     color: '#ffffff',
   },
   detailsHeaderCategory: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -2036,81 +2295,86 @@ const s = {
     cursor: 'pointer',
   },
   detailsContent: {
-    padding: '20px',
+    padding: '16px',
     display: 'flex',
     flexDirection: 'column',
-    gap: 14,
+    gap: 12,
   },
   detailsTopRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexWrap: 'wrap',
   },
   priorityPill: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 600,
-    padding: '2px 8px',
+    padding: '1px 6px',
     borderRadius: 4,
     border: '1px solid',
   },
   completedPill: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 600,
     background: 'rgba(16, 185, 129, 0.2)',
     color: '#10b981',
-    padding: '2px 8px',
+    padding: '1px 6px',
     borderRadius: 4,
   },
   detailsTitle: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: 700,
     margin: 0,
     color: 'var(--text-primary)',
+    wordBreak: 'break-word',
   },
   detailsSection: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 10,
+    gap: 8,
     borderTop: '1px solid var(--border)',
     borderBottom: '1px solid var(--border)',
-    padding: '12px 0',
+    padding: '10px 0',
   },
   detailsRow: {
     display: 'flex',
-    gap: 8,
-    fontSize: 13,
+    gap: 6,
+    fontSize: 12,
+    flexWrap: 'wrap',
   },
   detailsLabel: {
     fontWeight: 600,
     color: 'var(--text-muted)',
-    minWidth: 90,
+    minWidth: 80,
   },
   detailsValue: {
     color: 'var(--text-primary)',
     flex: 1,
+    wordBreak: 'break-word',
   },
   meetLink: {
     color: '#0284c7',
     textDecoration: 'underline',
   },
   detailsDescBox: {
-    marginTop: 4,
+    marginTop: 2,
     display: 'flex',
     flexDirection: 'column',
     gap: 4,
   },
   detailsDescText: {
-    fontSize: 13,
+    fontSize: 12,
     color: 'var(--text-muted)',
     background: 'var(--bg)',
-    padding: '10px 12px',
+    padding: '8px 10px',
     borderRadius: 'var(--radius)',
     whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
   },
   detailsActions: {
     display: 'flex',
     justifyContent: 'flex-end',
-    gap: 8,
+    gap: 6,
     flexWrap: 'wrap',
     marginTop: 4,
   },
@@ -2118,18 +2382,18 @@ const s = {
     background: 'transparent',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    padding: '7px 12px',
+    padding: '6px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 12,
+    fontSize: 11,
     cursor: 'pointer',
   },
   actionBtnEmail: {
     background: '#0284c7',
     border: 'none',
     color: '#ffffff',
-    padding: '7px 12px',
+    padding: '6px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 600,
     cursor: 'pointer',
   },
@@ -2137,9 +2401,9 @@ const s = {
     background: 'rgba(239, 68, 68, 0.12)',
     border: '1px solid rgba(239, 68, 68, 0.3)',
     color: '#ef4444',
-    padding: '7px 12px',
+    padding: '6px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 12,
+    fontSize: 11,
     cursor: 'pointer',
   },
 
@@ -2149,19 +2413,19 @@ const s = {
     border: '1px solid var(--border)',
     borderRadius: 'var(--radius)',
     width: '100%',
-    maxWidth: 580,
-    maxHeight: '90vh',
+    maxWidth: 'min(96vw, 560px)',
+    maxHeight: '92vh',
     overflowY: 'auto',
-    padding: '24px',
+    padding: '18px',
   },
   formHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 14,
   },
   formTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 700,
     margin: 0,
     color: 'var(--text-primary)',
@@ -2170,26 +2434,26 @@ const s = {
     background: 'transparent',
     border: 'none',
     color: 'var(--text-muted)',
-    fontSize: 18,
+    fontSize: 16,
     cursor: 'pointer',
   },
   form: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 14,
+    gap: 12,
   },
   formRow: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: 12,
+    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+    gap: 10,
   },
   formGroup: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 6,
+    gap: 4,
   },
   formLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 600,
     color: 'var(--text-muted)',
     textTransform: 'uppercase',
@@ -2199,37 +2463,43 @@ const s = {
     background: 'var(--bg)',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    padding: '9px 12px',
+    padding: '8px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 14,
+    fontSize: 13,
     outline: 'none',
+    width: '100%',
+    boxSizing: 'border-box',
   },
   formSelect: {
     background: 'var(--bg)',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    padding: '9px 12px',
+    padding: '8px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 14,
+    fontSize: 13,
     outline: 'none',
     cursor: 'pointer',
+    width: '100%',
+    boxSizing: 'border-box',
   },
   formTextarea: {
     background: 'var(--bg)',
     border: '1px solid var(--border)',
     color: 'var(--text-primary)',
-    padding: '9px 12px',
+    padding: '8px 10px',
     borderRadius: 'var(--radius)',
-    fontSize: 13,
+    fontSize: 12,
     outline: 'none',
     resize: 'vertical',
+    width: '100%',
+    boxSizing: 'border-box',
   },
   checkboxLabel: {
     display: 'flex',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 8,
     cursor: 'pointer',
-    fontSize: 13,
+    fontSize: 12,
     color: 'var(--text-primary)',
   },
   checkbox: {
@@ -2238,30 +2508,31 @@ const s = {
   },
   checkboxSub: {
     color: 'var(--text-muted)',
-    fontSize: 12,
+    fontSize: 11,
   },
   formFooter: {
     display: 'flex',
     justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: 10,
+    gap: 8,
+    marginTop: 8,
+    flexWrap: 'wrap',
   },
   cancelBtn: {
     background: 'transparent',
     border: '1px solid var(--border)',
     color: 'var(--text-muted)',
-    padding: '9px 16px',
+    padding: '8px 14px',
     borderRadius: 'var(--radius)',
-    fontSize: 13,
+    fontSize: 12,
     cursor: 'pointer',
   },
   submitBtn: {
     background: '#0284c7',
     border: 'none',
     color: '#ffffff',
-    padding: '9px 18px',
+    padding: '8px 16px',
     borderRadius: 'var(--radius)',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 600,
     cursor: 'pointer',
   },
@@ -2272,28 +2543,28 @@ const s = {
     border: '1px solid var(--border)',
     borderRadius: 'var(--radius)',
     width: '100%',
-    maxWidth: 540,
-    maxHeight: '90vh',
+    maxWidth: 'min(96vw, 540px)',
+    maxHeight: '92vh',
     overflowY: 'auto',
-    padding: '24px',
+    padding: '18px',
   },
   reminderModalHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 16,
-    paddingBottom: 12,
+    marginBottom: 14,
+    paddingBottom: 10,
     borderBottom: '1px solid var(--border)',
   },
   reminderModalSubtitle: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 700,
     color: '#0284c7',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
   reminderModalTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 700,
     margin: '4px 0 0 0',
     color: 'var(--text-primary)',
@@ -2302,16 +2573,18 @@ const s = {
     background: 'var(--bg)',
     border: '1px solid var(--border)',
     borderRadius: 'var(--radius)',
-    padding: '12px 14px',
+    padding: '10px 12px',
     display: 'flex',
     flexDirection: 'column',
-    gap: 6,
+    gap: 4,
   },
   eventPreviewTop: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    fontSize: 12,
+    fontSize: 11,
+    flexWrap: 'wrap',
+    gap: 4,
   },
   eventPreviewCat: {
     fontWeight: 600,
@@ -2321,40 +2594,42 @@ const s = {
     color: 'var(--text-muted)',
   },
   eventPreviewTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: 600,
     color: 'var(--text-primary)',
+    wordBreak: 'break-word',
   },
   eventPreviewSub: {
-    fontSize: 12,
+    fontSize: 11,
     color: 'var(--text-muted)',
   },
   eventPreviewDesc: {
-    fontSize: 12,
+    fontSize: 11,
     color: 'var(--text-muted)',
     borderTop: '1px dashed var(--border)',
-    paddingTop: 6,
-    marginTop: 4,
+    paddingTop: 4,
+    marginTop: 2,
+    wordBreak: 'break-word',
   },
   radioGroup: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 8,
+    gap: 6,
   },
   radioLabel: {
     display: 'flex',
     alignItems: 'flex-start',
-    gap: 10,
-    padding: '10px 12px',
+    gap: 8,
+    padding: '8px 10px',
     background: 'var(--bg)',
     border: '1px solid var(--border)',
     borderRadius: 'var(--radius)',
     cursor: 'pointer',
-    fontSize: 13,
+    fontSize: 12,
     color: 'var(--text-primary)',
   },
   radioSub: {
-    fontSize: 12,
+    fontSize: 11,
     color: 'var(--text-muted)',
     marginTop: 2,
   },

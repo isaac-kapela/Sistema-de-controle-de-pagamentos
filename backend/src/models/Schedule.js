@@ -10,14 +10,15 @@ const slotSchema = new mongoose.Schema(
 
 const scheduleSchema = new mongoose.Schema(
   {
-    nome:     { type: String, required: true, trim: true },
-    semestre: { type: String, trim: true, default: '' },
-    area:     { type: String, trim: true, default: '' },
-    capitao:  { type: Boolean, default: false },
-    lider:    { type: Boolean, default: false },
+    nome:            { type: String, required: true, trim: true },
+    semestre:        { type: String, trim: true, default: '' },
+    area:            { type: String, trim: true, default: '' },
+    areaFabricacao:  { type: String, trim: true, default: '' },
+    capitao:         { type: Boolean, default: false },
+    lider:           { type: Boolean, default: false },
     liderFabricacao: { type: Boolean, default: false },
-    slots:    [slotSchema],
-    ativo:    { type: Boolean, default: true },
+    slots:           [slotSchema],
+    ativo:           { type: Boolean, default: true },
   },
   { timestamps: true }
 );
