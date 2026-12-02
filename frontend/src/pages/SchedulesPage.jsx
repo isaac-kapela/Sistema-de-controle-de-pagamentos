@@ -14,7 +14,32 @@ const AREAS = [
   'Gestao e Design',
   'Plantas',
   'Estruturas e Ensaios Estruturais',
+  'Fuselagem & Laminação',
+  'Cauda',
+  'Asa',
 ];
+
+const FABRICACAO_AREAS = [
+  'Fuselagem & Laminação',
+  'Fuselagem e Laminação',
+  'Cauda',
+  'Asa',
+];
+
+function isFabricacaoSchedule(sc) {
+  if (!sc) return false;
+  if (sc.liderFabricacao) return true;
+  if (!sc.area) return false;
+  const a = sc.area.toLowerCase();
+  return (
+    a.includes('fuselagem') ||
+    a.includes('laminação') ||
+    a.includes('laminacao') ||
+    a.includes('cauda') ||
+    a.includes('asa') ||
+    FABRICACAO_AREAS.some(fa => fa.toLowerCase() === a)
+  );
+}
 
 // Calcula aggregate a partir de uma lista de schedules
 function buildAggregate(list) {
@@ -47,6 +72,7 @@ export default function SchedulesPage() {
   const [editArea, setEditArea]       = useState('');
   const [editCapitao, setEditCapitao] = useState(false);
   const [editLider, setEditLider]     = useState(false);
+  const [editLiderFabricacao, setEditLiderFabricacao] = useState(false);
   const [editSlots, setEditSlots]     = useState([]);
   const [saving, setSaving]           = useState(false);
   const fileRef = useRef();
@@ -79,16 +105,20 @@ export default function SchedulesPage() {
   // Áreas com ao menos 1 membro cadastrado
   const presentAreas = AREAS.filter(a => schedules.some(sc => sc.area === a));
 
+  // Fabricação: Fuselagem & Laminação, Cauda, Asa e Líder de Fabricação
+  const fabricacaoMembros = schedules.filter(isFabricacaoSchedule);
+
   // Gestão e Capitania: área Gestão e Design + capitães
   const gestaoCapitania = schedules.filter(sc => sc.capitao || sc.area === 'Gestao e Design');
 
-  // Líderes e Capitania: líderes + capitães
-  const lideres = schedules.filter(sc => sc.capitao || sc.lider);
+  // Líderes e Capitania: líderes + capitães + líder de fabricação
+  const lideres = schedules.filter(sc => sc.capitao || sc.lider || sc.liderFabricacao);
 
   // Aggregate geral
   const aggGeral = buildAggregate(schedules);
 
   // Aggregates
+  const aggFabricacao      = buildAggregate(fabricacaoMembros);
   const aggGestaoCapitania = buildAggregate(gestaoCapitania);
   const aggLideranca       = buildAggregate(lideres);
 
@@ -123,6 +153,7 @@ export default function SchedulesPage() {
       setEditArea('');
       setEditCapitao(false);
       setEditLider(false);
+      setEditLiderFabricacao(false);
       setEditSlots(result.slots || []);
       toast.success('Horário extraído com sucesso!');
     } catch {
@@ -152,6 +183,7 @@ export default function SchedulesPage() {
     setEditArea(sc.area || '');
     setEditCapitao(Boolean(sc.capitao));
     setEditLider(Boolean(sc.lider));
+    setEditLiderFabricacao(Boolean(sc.liderFabricacao));
     setEditSlots(sc.slots ? [...sc.slots] : []);
     setParsed({ nome: sc.nome, semestre: sc.semestre, slots: sc.slots });
     setTab('meu');
@@ -171,6 +203,7 @@ export default function SchedulesPage() {
         area: editArea,
         capitao: editCapitao,
         lider: editLider,
+        liderFabricacao: editLiderFabricacao,
         slots: editSlots,
       };
       if (editingId) {
@@ -200,6 +233,7 @@ export default function SchedulesPage() {
     setEditArea('');
     setEditCapitao(false);
     setEditLider(false);
+    setEditLiderFabricacao(false);
     if (fileRef.current) fileRef.current.value = '';
   }
 
@@ -256,6 +290,16 @@ export default function SchedulesPage() {
           </TabBtn>
         )}
 
+        {/* Fabricação */}
+        {fabricacaoMembros.length > 0 && (
+          <>
+            <span style={s.sep} />
+            <TabBtn id="fabricacao" active={tab} onClick={setTab}>
+              ⚙ Fabricação
+            </TabBtn>
+          </>
+        )}
+
         {/* Gestão e Capitania */}
         {gestaoCapitania.length > 0 && (
           <>
@@ -275,7 +319,7 @@ export default function SchedulesPage() {
             </TabBtn>
             {lideres.map(sc => (
               <TabBtn key={sc._id} id={`member:${sc.nome}`} active={tab} onClick={setTab}>
-                {sc.capitao ? '★ ' : '◆ '}
+                {sc.capitao ? '★ ' : sc.liderFabricacao ? '⚙ ' : '◆ '}
                 {firstName(sc.nome)}
               </TabBtn>
             ))}
@@ -300,7 +344,7 @@ export default function SchedulesPage() {
             <span style={s.sep} />
             {schedules.map(sc => (
               <TabBtn key={sc._id} id={`member:${sc.nome}`} active={tab} onClick={setTab}>
-                {(sc.capitao || sc.lider) && <span style={s.star}>★ </span>}
+                {sc.capitao ? <span style={s.star}>★ </span> : sc.liderFabricacao ? <span style={s.gear}>⚙ </span> : sc.lider ? <span style={s.star}>◆ </span> : null}
                 {firstName(sc.nome)}
               </TabBtn>
             ))}
@@ -320,6 +364,41 @@ export default function SchedulesPage() {
           onEdit={handleStartEdit}
           onSelectMember={(nome) => setTab(`member:${nome}`)}
         />
+      )}
+
+      {/* ══ Fabricação ═══════════════════════════════════════════ */}
+      {tab === 'fabricacao' && (
+        <div style={s.section}>
+          <div style={s.sectionHeader}>
+            <h3 style={s.sectionTitle}>⚙ Fabricação (Fuselagem & Laminação, Cauda e Asa)</h3>
+            <span style={s.badge2}>{fabricacaoMembros.length} pessoa{fabricacaoMembros.length !== 1 ? 's' : ''}</span>
+          </div>
+          <div style={s.memberChips}>
+            {fabricacaoMembros.map(sc => (
+              <span
+                key={sc._id}
+                style={{ ...s.chip, cursor: 'pointer' }}
+                onClick={() => setTab(`member:${sc.nome}`)}
+                title="Ver horário individual"
+              >
+                {sc.capitao ? '★ ' : sc.liderFabricacao ? '⚙ ' : sc.lider ? '◆ ' : ''}{sc.nome}
+                {sc.area && <span style={s.chipArea}> · {sc.area}</span>}
+                {sc.liderFabricacao && <span style={{ ...s.tagFabLid, marginLeft: 6 }}>Líder Fab.</span>}
+              </span>
+            ))}
+          </div>
+          <div style={s.compareLegend}>
+            <span style={{ ...s.legendDot, background: '#166534' }} />
+            <span style={s.legendText}>Verde = todos livres — podem se reunir / fabricar</span>
+            <span style={{ ...s.legendDot, background: '#450a0a', marginLeft: 16 }} />
+            <span style={s.legendText}>Vermelho = todos ocupados</span>
+          </div>
+          {aggFabricacao.total > 0 && (
+            <div style={s.gridCard}>
+              <ScheduleGrid mode="aggregate" aggregate={aggFabricacao.aggregate} total={aggFabricacao.total} />
+            </div>
+          )}
+        </div>
       )}
 
       {/* ══ Gestão e Capitania ═══════════════════════════════════ */}
@@ -558,13 +637,16 @@ export default function SchedulesPage() {
                 </Field>
               </div>
 
-              {/* Capitão + Líder */}
+              {/* Capitão + Líder + Líder Fabricação */}
               <div style={{ ...s.fieldRow, marginBottom: 20 }}>
                 <Field label="É capitão?">
                   <Toggle value={editCapitao} onChange={setEditCapitao} onLabel="Sim ★" offLabel="Não" />
                 </Field>
                 <Field label="É líder de área?">
                   <Toggle value={editLider} onChange={setEditLider} onLabel="Sim ◆" offLabel="Não" />
+                </Field>
+                <Field label="É líder de fabricação?">
+                  <Toggle value={editLiderFabricacao} onChange={setEditLiderFabricacao} onLabel="Sim ⚙" offLabel="Não" />
                 </Field>
               </div>
 
@@ -593,6 +675,7 @@ export default function SchedulesPage() {
               <h3 style={s.memberName}>
                 {memberSchedule.capitao && <span style={{ color: '#f59e0b' }}>★ </span>}
                 {memberSchedule.lider && !memberSchedule.capitao && <span style={{ color: '#a78bfa' }}>◆ </span>}
+                {memberSchedule.liderFabricacao && !memberSchedule.capitao && <span style={{ color: '#f97316' }}>⚙ </span>}
                 {memberSchedule.nome}
               </h3>
               <div style={s.memberMeta}>
@@ -600,6 +683,7 @@ export default function SchedulesPage() {
                 {memberSchedule.area     && <span style={s.tagArea}>{memberSchedule.area}</span>}
                 {memberSchedule.capitao  && <span style={s.tagCap}>Capitão</span>}
                 {memberSchedule.lider && !memberSchedule.capitao && <span style={s.tagLid}>Líder</span>}
+                {memberSchedule.liderFabricacao && <span style={s.tagFabLid}>Líder Fabricação</span>}
                 <span style={s.tagSlot}>{memberSchedule.slots.length} horários ocupados</span>
               </div>
             </div>
@@ -659,6 +743,7 @@ function AggView({ data, loading, emptyMsg, isAdmin, schedules, onDelete, onEdit
                   {sc.area     && <span style={s.tagArea}>{sc.area}</span>}
                   {sc.capitao  && <span style={s.tagCap}>Capitão</span>}
                   {sc.lider && !sc.capitao && <span style={s.tagLid}>Líder</span>}
+                  {sc.liderFabricacao && <span style={s.tagFabLid}>Líder Fabricação</span>}
                   <span style={s.tagSlot}>{sc.slots.length} slots</span>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -750,6 +835,7 @@ const s = {
   },
   sep: { width: 1, background: 'var(--border)', margin: '8px 6px', flexShrink: 0 },
   star: { color: '#f59e0b' },
+  gear: { color: '#f97316' },
 
   section: {},
   sectionHeader: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 },
@@ -819,11 +905,12 @@ const s = {
   legendText: { fontSize: 12, color: 'var(--text-muted)' },
 
   // Tags
-  tagSem:  { fontSize: 11, color: 'var(--primary)', background: 'rgba(99,102,241,.12)', borderRadius: 12, padding: '2px 8px' },
-  tagArea: { fontSize: 11, color: '#10b981', background: 'rgba(16,185,129,.1)',          borderRadius: 12, padding: '2px 8px' },
-  tagCap:  { fontSize: 11, color: '#f59e0b', background: 'rgba(245,158,11,.12)',         borderRadius: 12, padding: '2px 8px' },
-  tagLid:  { fontSize: 11, color: '#a78bfa', background: 'rgba(167,139,250,.12)',        borderRadius: 12, padding: '2px 8px' },
-  tagSlot: { fontSize: 12, color: 'var(--text-muted)' },
+  tagSem:    { fontSize: 11, color: 'var(--primary)', background: 'rgba(99,102,241,.12)', borderRadius: 12, padding: '2px 8px' },
+  tagArea:   { fontSize: 11, color: '#10b981', background: 'rgba(16,185,129,.1)',          borderRadius: 12, padding: '2px 8px' },
+  tagCap:    { fontSize: 11, color: '#f59e0b', background: 'rgba(245,158,11,.12)',         borderRadius: 12, padding: '2px 8px' },
+  tagLid:    { fontSize: 11, color: '#a78bfa', background: 'rgba(167,139,250,.12)',        borderRadius: 12, padding: '2px 8px' },
+  tagFabLid: { fontSize: 11, color: '#f97316', background: 'rgba(249,115,22,.12)',         borderRadius: 12, padding: '2px 8px' },
+  tagSlot:   { fontSize: 12, color: 'var(--text-muted)' },
 
   // Upload
   uploadCard: {

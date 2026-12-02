@@ -57,7 +57,7 @@ async function aggregateSchedules(req, res) {
 // POST /api/schedules
 async function createSchedule(req, res) {
   try {
-    const { nome, semestre, slots, area = '', capitao = false, lider = false } = req.body;
+    const { nome, semestre, slots, area = '', capitao = false, lider = false, liderFabricacao = false } = req.body;
     // Se já existe um horário ativo para esse nome+semestre, atualiza
     const existing = await Schedule.findOne({ nome, semestre, ativo: true });
     if (existing) {
@@ -65,10 +65,11 @@ async function createSchedule(req, res) {
       existing.area    = area;
       existing.capitao = capitao;
       existing.lider   = lider;
+      existing.liderFabricacao = liderFabricacao;
       await existing.save();
       return res.json(existing);
     }
-    const schedule = await Schedule.create({ nome, semestre, slots, area, capitao, lider });
+    const schedule = await Schedule.create({ nome, semestre, slots, area, capitao, lider, liderFabricacao });
     res.status(201).json(schedule);
   } catch (err) {
     res.status(500).json({ error: 'Erro ao salvar horário.' });

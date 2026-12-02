@@ -20,6 +20,9 @@ const AREAS = [
   'Gestao e Design',
   'Plantas',
   'Estruturas e Ensaios Estruturais',
+  'Fuselagem & Laminação',
+  'Cauda',
+  'Asa',
 ];
 
 const EMPTY = {

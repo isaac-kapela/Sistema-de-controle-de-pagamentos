@@ -15,6 +15,7 @@ const scheduleSchema = new mongoose.Schema(
     area:     { type: String, trim: true, default: '' },
     capitao:  { type: Boolean, default: false },
     lider:    { type: Boolean, default: false },
+    liderFabricacao: { type: Boolean, default: false },
     slots:    [slotSchema],
     ativo:    { type: Boolean, default: true },
   },
