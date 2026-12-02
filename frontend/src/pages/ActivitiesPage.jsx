@@ -1688,7 +1688,7 @@ const s = {
   },
   monthHeaderGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
+    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
     borderBottom: '1px solid var(--border)',
     background: 'var(--card-bg)',
     flexShrink: 0,
@@ -1700,10 +1700,11 @@ const s = {
     fontWeight: 600,
     color: 'var(--text-muted)',
     letterSpacing: 0.5,
+    minWidth: 0,
   },
   monthGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
+    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
     gridAutoRows: '1fr',
     flex: 1,
     overflowY: 'auto',
@@ -1713,12 +1714,14 @@ const s = {
     borderBottom: '1px solid var(--border)',
     padding: '6px 6px',
     minHeight: 100,
+    minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
     gap: 4,
     cursor: 'pointer',
     background: 'var(--bg)',
     transition: 'background 0.1s',
+    overflow: 'hidden',
   },
   monthCellOtherMonth: {
     background: 'rgba(0, 0, 0, 0.18)',
@@ -1756,6 +1759,8 @@ const s = {
     flexDirection: 'column',
     gap: 3,
     overflow: 'hidden',
+    minWidth: 0,
+    width: '100%',
   },
   eventChip: {
     fontSize: 11,
@@ -1769,15 +1774,21 @@ const s = {
     alignItems: 'center',
     gap: 4,
     cursor: 'pointer',
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
   },
   eventChipTime: {
     fontSize: 10,
     fontWeight: 700,
     opacity: 0.9,
+    flexShrink: 0,
   },
   eventChipTitle: {
     overflow: 'hidden',
     textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    minWidth: 0,
   },
   moreEventsPill: {
     fontSize: 10,
@@ -1796,7 +1807,7 @@ const s = {
   },
   weekHeaderGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
+    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
     borderBottom: '1px solid var(--border)',
     background: 'var(--card-bg)',
     flexShrink: 0,
@@ -1805,6 +1816,7 @@ const s = {
     padding: '10px 4px',
     textAlign: 'center',
     borderRight: '1px solid var(--border)',
+    minWidth: 0,
   },
   weekHeaderCellToday: {
     background: 'rgba(2, 132, 199, 0.08)',
@@ -1826,7 +1838,7 @@ const s = {
   },
   weekColumnsGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
+    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
     flex: 1,
     overflowY: 'auto',
   },
@@ -1837,6 +1849,7 @@ const s = {
     flexDirection: 'column',
     gap: 8,
     cursor: 'pointer',
+    minWidth: 0,
   },
   weekColumnToday: {
     background: 'rgba(2, 132, 199, 0.03)',
